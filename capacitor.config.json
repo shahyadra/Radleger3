@@ -1,0 +1,7 @@
+{
+  "appId": "com.kargar.manager",
+  "appName": "RadLedger",
+  "webDir": "www",
+  "backgroundColor": "#f4f5fb",
+  "android": { "allowMixedContent": false }
+}
