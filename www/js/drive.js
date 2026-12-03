@@ -108,6 +108,27 @@ function vDrive() {
   return h + `<small style="margin-top:6px">متصل به: <b dir=ltr>${esc(GD.email)}</b>${GD.last ? '<br>آخرین بک‌آپ در Drive: ' + fa(Math.floor((Date.now() - GD.last) / DAY_MS)) + ' روز پیش' : ''}</small><small style="margin-top:10px">پشتیبان‌گیری خودکار</small><select onchange="gdAuto(this.value)"><option value="" ${GD.auto ? '' : 'selected'}>خاموش</option><option value=week ${GD.auto == 'week' ? 'selected' : ''}>هفتگی</option><option value=change ${GD.auto == 'change' ? 'selected' : ''}>پس از تغییرات (حداکثر ساعتی یک‌بار)</option></select>${GD.auto ? '<small>در صورت تغییر اطلاعات، نسخهٔ پشتیبان هنگام باز بودن برنامه به‌صورت خودکار در Drive ذخیره می‌شود.</small>' : ''}${GD.autoErr ? `<small class=bad>آخرین تلاش ناموفق بود: ${esc(GD.autoErr)}</small>` : ''}<button class=pri onclick="gdBackupNow()">${ic('save')} ذخیرهٔ پشتیبان در Drive</button><button class="pri grn" onclick="gdRestoreList()">${ic('up')} بازیابی از Drive</button><button class="pri ghost" onclick="gdConnect()">تغییر حساب</button><button class="pri ghost dng" onclick="gdOut()">قطع اتصال</button></div>`;
 }
 
+/* ---------- ثبت‌نام / ورود با گوگل + بازیابی خودکار پیشنهادی ---------- */
+// دکمه فقط وقتی نشان داده می‌شود که ورود گوگل در این نسخه فعال باشد (اندروید + شناسهٔ کلاینت)
+function gdSignupBtn() {
+  if (!gdCid() || !NATIVE()) return '';
+  const e = L.pre && L.pre.email;
+  return `<button type=button class="pri ghost" onclick="gdSignup()">${e ? 'تغییر حساب گوگل' : 'ثبت‌نام / ورود با گوگل'}</button>${e ? `<small style="margin-top:6px">حساب گوگل: <b dir=ltr>${esc(e)}</b></small>` : '<small style="margin-top:6px">با ورود به حساب گوگل، نام شما خودکار پر می‌شود و اگر نسخهٔ پشتیبان داشته باشید بازیابی می‌شود.</small>'}`;
+}
+const gdSignup = () => gdRun('در حال ورود با گوگل…', async () => {
+  const keep = (id) => ($(id) ? $(id).value : '');
+  const old = L.pre || {};
+  await gdLogin(true);
+  L.pre = { ...old, name: GD.name || old.name || '', email: GD.email || '', phone: keep('#pp') || old.phone || '', biz: keep('#pb') || old.biz || '' };
+  if (keep('#pn').trim().length >= 3) L.pre.name = keep('#pn').trim();
+  lsave(); R();
+  let fs = [];
+  try { fs = await gdList(); } catch (e) { fs = []; }
+  if (!fs.length) return toast('وارد شدید. نسخهٔ پشتیبانی در Drive پیدا نشد؛ شمارهٔ تلفن را وارد کنید');
+  const f = fs[0];
+  sheet(`<h3>نسخهٔ پشتیبان پیدا شد</h3><small>در Google Drive حساب <b dir=ltr>${esc(GD.email)}</b> ${fa(fs.length)} نسخهٔ پشتیبان وجود دارد.<br>جدیدترین: ${gdWhen(f.createdTime)}</small><button class=pri onclick="gdRestore('${esc(f.id)}')">بازیابی جدیدترین نسخه</button>${fs.length > 1 ? '<button class="pri ghost" onclick="gdRestoreList()">انتخاب نسخهٔ دیگر</button>' : ''}<button class="pri ghost" onclick="sheet()">فعلاً نه</button>`);
+});
+
 /* ---------- بک‌آپ خودکار ---------- */
 let gdAutoT = null;
 const gdEvery = () => (GD.auto == 'week' ? 7 * DAY_MS : 60 * 60 * 1000);

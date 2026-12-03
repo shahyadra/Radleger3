@@ -59,6 +59,17 @@ t('بازهٔ تاریخ: خارج از بازه حساب نمی‌شود', () =
   const db = mk(), r = workerReport(db, db.workers[0], '2026-03-23', '2026-03-23');
   assert.equal(r.days, 1); assert.equal(r.adv, 0); assert.equal(r.tt, 50000);
 });
+t('کرایهٔ تب مالی در ستون «کرایه»ی جدول روزانه نمایش داده می‌شود', () => {
+  const db = mk(); db.att[0].fare = 20000;                                   // کرایهٔ ثبت‌شده در خود ردیف حضور
+  db.trn.push({ id: 't2', w: 'w1', d: '2026-03-27', amt: 70000, note: 'تاکسی' }); // روز بدون حضور
+  const r = workerReport(db, db.workers[0], '2026-03-21', '2026-03-31'), tb = r.tables[0];
+  const fareOf = (jdStr) => tb.r.find((x) => x[0] === jdStr)[6];
+  assert.equal(fareOf(jd('2026-03-21')), 20000);
+  assert.equal(fareOf(jd('2026-03-23')), 50000);                             // روز حضور + کرایهٔ مالی
+  assert.equal(fareOf(jd('2026-03-27')), 70000);                             // ردیف مستقل برای روز بدون حضور
+  assert.equal(tb.f[0][6], 140000);                                          // جمع ستون = کل کرایه
+  assert.equal(r.tt, 140000); assert.equal(r.nt, 3);                         // جمع کلی و تعداد موارد بدون دوباره‌شماری
+});
 t('buildReports: خلاصه + نیرو؛ غیرفعال بدون رکورد حذف می‌شود', () => {
   const db = mk(), ps = buildReports(db, { y: 1405, m: 1, from: 1, to: 31, worker: 'all' });
   assert.equal(ps.length, 2); assert.ok(ps[0].isSummary);

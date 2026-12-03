@@ -17,6 +17,14 @@ const stat = async (c, ms) => (await (await call(`/api/status?c=${c}&n=nonce1234
 const P = (r) => JSON.parse(r.p); const last = () => sent[sent.length - 1].b.text;
 let n = 0; const ok = (m) => console.log('✓', m, ++n);
 
+// ایمیل: ذخیره، نمایش در کارت، جستجو و هشدار ایمیل تکراری
+{
+  const rg = (c, em) => call('/api/register', { method: 'POST', body: JSON.stringify({ c, n: 'nonce12345', name: 'تست ایمیل', phone: '09121234567', email: em }) });
+  await rg('RL-EEEEEEE2', 'User@Gmail.com'); assert.ok(sent.some((x) => /📧 user@gmail\.com/.test(x.b.text || ''))); ok('email stored (lowercased) and shown on card');
+  await rg('RL-FFFFFFF2', 'user@gmail.com'); assert.match(last(), /این ایمیل قبلاً ثبت شده/); ok('duplicate email warns admin');
+  await rg('RL-GGGGGGG2', 'not-an-email'); assert.ok(!/📧/.test(last())); ok('invalid email ignored');
+  await tgm('user@gmail.com'); assert.match(last(), /نتیجه/); ok('search by email');
+}
 const A = 'RL-AAAAAAAA', B = 'RL-BBBBBBBB', C3 = 'RL-CCCCCCCC';
 let r = await reg(A, 'علی', 0); assert.equal(P(r).st, 'pending'); ok('free registration works without admin approval');
 assert.ok(sent.some((x) => /ثبت‌نام جدید/.test(x.b.text || ''))); ok('admin notified of registration');

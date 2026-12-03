@@ -126,17 +126,24 @@ function workerReport(db, w, f, t) {
     if (!r) { r = dayRow[a.d] = { d: a.d, pl: '-', st: '', ot: 0, late: 0, fare: 0, adv: 0, pay: 0, days: 0, ld: 0 }; rows.push(r); }
     r.adv += a.amt;
   });
+  // کرایهٔ ثبت‌شده در تب مالی هم در ستون «کرایه»ی همان روز نمایش داده می‌شود
+  const nt = db.trn.filter((x) => x.w == w.id && x.d >= f && x.d <= t).length + er.filter((r) => r.fare > 0).length;
+  db.trn.filter((x) => x.w == w.id && x.d >= f && x.d <= t).forEach((a) => {
+    let r = dayRow[a.d];
+    if (!r) { r = dayRow[a.d] = { d: a.d, pl: '-', st: '', ot: 0, late: 0, fare: 0, adv: 0, pay: 0, days: 0, ld: 0 }; rows.push(r); }
+    r.fare += a.amt;
+  });
   rows.sort(byD);
   const Q = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
   const tr = db.trn.filter((x) => x.w == w.id && x.d >= f && x.d <= t).sort(byD);
   const tot = earnTotals(db, w, f, t), { gross, ld, adv, tt, net } = tot;
   const exs = db.exp.filter((x) => x.w == w.id && x.d >= f && x.d <= t).sort(byD), ex = tot.ex;
-  const trnSum = tr.reduce((s, x) => s + x.amt, 0), dayFare = Q('fare');
+  const trnSum = tr.reduce((s, x) => s + x.amt, 0), dayFare = rnd(Q('fare'));
   const pays = db.pay.filter((x) => x.w == w.id && x.d >= f && x.d <= t).sort(byD);
   const before = addDays(f, -1), pb = earnTotals(db, w, FAR, before);
   const paidBefore = rnd(db.pay.filter((x) => x.w == w.id && x.d < f).reduce((s, x) => s + x.amt, 0));
   const open = rnd(pb.net - paidBefore), paid = tot.paid, close = rnd(open + net - paid);
-  const hasTr = tt > 0, nt = tr.length + rows.filter((r) => r.fare > 0).length;
+  const hasTr = tt > 0;
   const sum = [
     ['مجموع روز کارکرد', Q('days'), 'روز'],
     ['جمع دستمزد (با اضافه‌کار)', gross, L],

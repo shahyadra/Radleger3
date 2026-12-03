@@ -82,11 +82,11 @@ function vCal() {
 }
 function selDay(i) { S.sel = i; R(); const e = $('#dayc'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const tgl = (id) => { S.xo[id] = !S.xo[id]; R(); };
-function recRow(a, i, w, segs) {
+function recRow(a, i, w, segs, canAdd) {
   const open = !!S.xo[a.id], pl = a.pl || w.pl;
-  const chips = (pl ? `<span class="chip m">${esc(placeName(db, pl))}</span>` : '') + (a.late ? `<span class="chip o">تاخیر ${fa(a.late)} ساعت</span>` : '') + (a.ot ? `<span class="chip g">اضافه‌کار ${fa(a.ot)} ساعت</span>` : '') + (a.fare ? `<span class="chip">کرایه ${money(a.fare)}</span>` : '');
-  const det = open ? `<div class=sub>${fl('تاخیر (ساعت)', `<input inputmode=numeric value="${a.late ? fa(a.late) : ''}" onchange="pa('${a.id}','late',Math.max(0,Math.floor(num(this.value))))">`)}${fl('اضافه‌کار (ساعت)', `<input inputmode=decimal value="${a.ot ? fa(a.ot) : ''}" onchange="pa('${a.id}','ot',Math.max(0,num(this.value)))">`)}${fl('کرایه (' + curL() + ')', `<input inputmode=decimal value="${a.fare ? fa(a.fare) : ''}" onchange="pa('${a.id}','fare',Math.max(0,rnd(num(this.value))))">`)}</div><div class=row style="margin-top:8px"><select style="margin:0" aria-label="محل کار" onchange="pa('${a.id}','pl',this.value)">${opts(db.places, a.pl || w.pl, 'محل کار (انتخاب کنید)')}</select>${i ? `<button class=dng onclick="sr('${a.id}',null)" aria-label="حذف این ردیف">${ic('trash')}</button>` : ''}</div>` : '';
-  return `<div class="rc${i ? ' x' : ''}">${segs(a.s, (v, on) => `sr('${a.id}',${on ? 'null' : v})`)}<div class=chips>${chips}<button class=mini onclick="tgl('${a.id}')" aria-expanded="${open}">${open ? 'بستن' : 'جزئیات'}</button></div>${det}</div>`;
+  const chips = (a.late ? `<span class="chip o">تاخیر ${fa(a.late)} ساعت</span>` : '') + (a.ot ? `<span class="chip g">اضافه‌کار ${fa(a.ot)} ساعت</span>` : '') + (a.fare ? `<span class="chip">کرایه ${money(a.fare)}</span>` : '');
+  const det = open ? `<div class=sub>${fl('تاخیر (ساعت)', `<input inputmode=numeric value="${a.late ? fa(a.late) : ''}" onchange="pa('${a.id}','late',Math.max(0,Math.floor(num(this.value))))">`)}${fl('اضافه‌کار (ساعت)', `<input inputmode=decimal value="${a.ot ? fa(a.ot) : ''}" onchange="pa('${a.id}','ot',Math.max(0,num(this.value)))">`)}${fl('کرایه (' + curL() + ')', `<input inputmode=decimal value="${a.fare ? fa(a.fare) : ''}" onchange="pa('${a.id}','fare',Math.max(0,rnd(num(this.value))))">`)}</div>${i || canAdd ? `<div class=row style="margin-top:8px">${canAdd ? `<button class="pri ghost sm" onclick="addRec('${w.id}')">${ic('plus')} محل دیگر در همین روز</button>` : '<span></span>'}${i ? `<button class=dng onclick="sr('${a.id}',null)" aria-label="حذف این ردیف">${ic('trash')}</button>` : ''}</div>` : ''}` : '';
+  return `<div class="rc${i ? ' x' : ''}">${segs(a.s, (v, on) => `sr('${a.id}',${on ? 'null' : v})`)}<select class=plsel aria-label="محل کار" onchange="pa('${a.id}','pl',this.value)">${opts(db.places, pl, 'محل کار (انتخاب کنید)')}</select><div class=chips>${chips}<button class=mini onclick="tgl('${a.id}')" aria-expanded="${open}">${open ? 'بستن' : 'جزئیات'}</button></div>${det}</div>`;
 }
 function vDay() {
   const ws = db.workers.filter((w) => w.on !== 0);
@@ -105,8 +105,8 @@ function vDay() {
     const rs = rec[w.id] || [];
     let x = `<div class=wr><div class=row><div class=wh>${av(w.name)}<div><b>${esc(w.name)}</b>${w.role ? `<small>${esc(w.role)}</small>` : ''}</div></div></div>`;
     if (!rs.length) return x + segs(undefined, (v) => `st('${w.id}',${v})`) + '</div>';
-    x += rs.map((a, i) => recRow(a, i, w, segs)).join('');
-    return x + (rs.length < 8 ? `<button class="pri ghost sm" onclick="addRec('${w.id}')">${ic('plus')} محل دیگر در همین روز</button>` : '') + '</div>';
+    x += rs.map((a, i) => recRow(a, i, w, segs, i == rs.length - 1 && rs.length < 8)).join('');
+    return x + '</div>';
   }).join('') + '</div>';
 }
 // ثبت اولین رکورد حضور یک نیرو در روز انتخاب‌شده
@@ -384,7 +384,9 @@ function vSet() {
   if (k == 'bk') return nav + `${vPin()}<div class="card${stale ? ' warn' : ''}"><b>پشتیبان‌گیری</b><small style="margin-top:6px">${days === null ? 'هنوز نسخهٔ پشتیبان تهیه نکرده‌اید.' : days === 0 ? 'آخرین نسخهٔ پشتیبان: امروز' : 'آخرین نسخهٔ پشتیبان: ' + fa(days) + ' روز پیش'}${stale ? ' — برای جلوگیری از از دست رفتن اطلاعات، یک نسخهٔ پشتیبان تهیه و در تلگرام یا ایمیل خود نگه دارید.' : ''}</small><button class=pri onclick="backup()">${ic('save')} تهیهٔ نسخهٔ پشتیبان (فایل)</button><label class="pri grn lbl">${ic('up')} بازیابی از فایل پشتیبان<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label></div>${vDrive()}<div class=card><b>پاک‌سازی اطلاعات</b><small style="margin-top:6px">همهٔ نیروها، حضورها و سوابق مالی از این دستگاه حذف می‌شود. پیش از این کار نسخهٔ پشتیبان بگیرید.</small><button class="pri ghost dng" onclick="wipeAll()">پاک‌کردن همهٔ اطلاعات</button></div>`;
   return nav + vProf() + vAbout();
 }
-const vAbout = () => `<div class=card><div class=hl><img src=icon.png alt="" style="width:56px;height:56px"><div><b style="font-size:17px">RadLedger</b><small>نسخهٔ ${VER}</small></div></div><div class=wr style="margin-top:10px"><small>توسعه‌دهنده</small><b>شهیاد رحمانی</b><a class=btn href="${SUP}" target=_blank rel=noopener>پشتیبانی در تلگرام — t.me/RadOriginal</a></div></div>`;
+const HOME_URL = 'https://shahyadra.github.io/RadLedger/index.html';
+const PRIVACY_URL = 'https://shahyadra.github.io/RadLedger/privacy.html';
+const vAbout = () => `<div class=card><div class=hl><img src=icon.png alt="" style="width:56px;height:56px"><div><b style="font-size:17px">RadLedger</b><small>نسخهٔ ${VER}</small></div></div><div class=wr style="margin-top:10px"><small>توسعه‌دهنده</small><b>شهیاد رحمانی</b><a class=btn href="${HOME_URL}" target=_blank rel=noopener>درباره</a><a class=btn href="${PRIVACY_URL}" target=_blank rel=noopener>سیاست حریم خصوصی</a><a class=btn href="${SUP}" target=_blank rel=noopener>تلگرام</a></div></div>`;
 
 /* ---------- راه‌اندازی ---------- */
 async function boot() {
