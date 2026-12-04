@@ -155,3 +155,39 @@ nav button{min-height:54px}
 .rc .chips{align-items:center;margin-top:10px}
 .stat div{min-height:58px}
 @media(max-width:360px){.day{font-size:14px}.kpd button{width:64px;height:64px}}
+
+/* ===== v3.4: بهینه‌سازی رابط ===== */
+:root{--nav-h:calc(64px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(var(--nav-h) + 24px)}
+/* نوار تب‌های بالای تنظیمات: پس‌زمینهٔ کاملاً پر + زیر نوار وضعیت؛ دیگر محتوا از پشتش دیده نمی‌شود */
+.sec{top:calc(8px + env(safe-area-inset-top));margin:12px 12px 0;background:var(--c);isolation:isolate}
+.sec::before{content:"";position:absolute;inset:-14px -12px -6px;background:var(--bg);z-index:-2;mask-image:linear-gradient(#000 75%,transparent);-webkit-mask-image:linear-gradient(#000 75%,transparent)}
+.sec::after{content:"";position:absolute;inset:0;background:var(--c);border-radius:inherit;z-index:-1}
+.sec button{min-height:42px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* پیام (toast): پایین صفحه، بالای نوار ناوبری؛ روی دکمه‌ها و تب‌ها نمی‌افتد */
+#t{top:auto;bottom:calc(var(--nav-h) + 12px);transform:translateX(-50%);max-width:min(92vw,420px);line-height:1.7;pointer-events:none;overflow-wrap:anywhere}
+/* کارت‌ها و دکمه‌ها */
+.card{padding:18px;transition:box-shadow .2s}
+.card>b:first-child{display:block;margin-bottom:4px}
+.card>small{margin-top:4px}
+.pri{min-height:48px;font-size:15px;border-radius:14px}
+.pri+.pri{margin-top:10px}
+.pri.grn{box-shadow:0 4px 14px color-mix(in srgb,var(--g) 35%,transparent)}
+.pri.ghost.dng{background:color-mix(in srgb,var(--r) 8%,var(--fld));border:1px solid color-mix(in srgb,var(--r) 25%,transparent)}
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--m) 50%),linear-gradient(135deg,var(--m) 50%,transparent 50%);background-position:calc(0% + 18px) 55%,calc(0% + 13px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-inline-start:34px}
+input,select{min-height:46px}
+/* ناوبری پایین */
+nav{padding-top:6px}
+nav button{min-height:56px}
+nav button i{transition:background .2s,transform .2s;width:56px}
+/* لیست‌ها */
+.row+.row{margin-top:10px}
+.emp{padding:28px 12px}
+/* ورق‌ها (bottom sheet) */
+.sh{max-height:90dvh;overscroll-behavior:contain}
+.sh .pri:last-child{margin-bottom:2px}
+/* دسترسی‌پذیری و روان‌تر شدن لمس */
+button,a.btn{-webkit-user-select:none;user-select:none}
+.kpd button{-webkit-user-select:none;user-select:none}
+@media(max-width:360px){.card{margin:10px;padding:14px}.sec{margin-inline:10px}}
+@media(min-width:700px){nav{inset-inline:0}.card{margin-inline:auto;max-width:596px}}

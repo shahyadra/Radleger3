@@ -106,7 +106,7 @@ async function saveFile(name, blob) {
 
 const bkPayload = () => JSON.stringify({ app: 'RadLedger', exported: new Date().toISOString(), ...db });
 // نسخهٔ کامل بک‌آپ: داده‌ها + عکس رسیدها
-const bkFull = async () => JSON.stringify({ app: 'RadLedger', exported: new Date().toISOString(), ...db, photos: await photosForBackup() });
+const bkFull = async () => JSON.stringify({ app: 'RadLedger', exported: new Date().toISOString(), ...db, ...(typeof L != 'undefined' && L && L.name ? { profile: { name: L.name, phone: L.phone || '', biz: L.biz || '' } } : {}), photos: await photosForBackup() });
 async function backup() {
   const j = J(todayIso());
   const ok = await ext(async () => saveFile(`radledger-backup-${j.y}-${pad(j.m)}-${pad(j.d)}.json`, new Blob([await bkFull()], { type: 'application/json' })));
@@ -131,6 +131,8 @@ function applyBackup(text) {
   if (!confirm(`اطلاعات فعلی شما با نسخهٔ پشتیبان (${info}) جایگزین شود؟`)) return false;
   db = d; setCur(db.set.cur); save(); sheet(); R(); toast('اطلاعات با موفقیت بازیابی شد');
   restorePhotos(raw && raw.photos);
+  // ثبت‌نام با گوگل: مشخصات ذخیره‌شده در نسخهٔ پشتیبان (در صورت وجود) فرم ثبت‌نام را پر می‌کند
+  try { if (raw && raw.profile && typeof L != 'undefined' && L.pre && !L.name) { const q = raw.profile; L.pre.phone = L.pre.phone || String(q.phone || ''); L.pre.biz = L.pre.biz || String(q.biz || ''); lsave(); R(); } } catch (e) { /* ignore */ }
   return true;
 }
 

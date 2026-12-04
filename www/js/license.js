@@ -112,14 +112,16 @@ function vFreeProf() {
 /* ---------- رابط کاربری لایسنس ---------- */
 function pForm(sheetMode) {
   return `<div class=card><b>${L.name ? 'ویرایش مشخصات' : 'ثبت‌نام'}</b><small style="margin-top:6px">${L.name ? 'مشخصات شما برای پشتیبانی ارسال می‌شود.' : 'برای شروع، مشخصات خود را وارد کنید. پس از ثبت‌نام بلافاصله می‌توانید از نسخهٔ رایگان استفاده کنید و نیازی به تأیید نیست.'}</small>
-${!L.name && typeof gdSignupBtn == 'function' ? gdSignupBtn() : ''}<label class=fl><span>نام و نام خانوادگی</span><input id=pn placeholder="مثلاً علی رضایی" value="${esc(L.name || (L.pre && L.pre.name) || '')}" autocomplete=name></label><label class=fl><span>شمارهٔ تلفن همراه</span><input id=pp placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷" inputmode=tel value="${esc(L.phone || (L.pre && L.pre.phone) || '')}" autocomplete=tel></label><label class=fl><span>نام شرکت یا کارگاه (اختیاری)</span><input id=pb placeholder="مثلاً گروه برق نیلوفر" value="${esc(L.biz || (L.pre && L.pre.biz) || '')}"></label>
+${!L.name && typeof gdSignupBtn == 'function' ? gdSignupBtn() : ''}<label class=fl><span>نام و نام خانوادگی${!L.name && L.pre && L.pre.email ? ' (از حساب گوگل — قابل ویرایش)' : ''}</span><input id=pn placeholder="مثلاً علی رضایی" value="${esc(L.name || (L.pre && L.pre.name) || '')}" autocomplete=name></label><label class=fl><span>شمارهٔ تلفن همراه</span><input id=pp placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷" inputmode=tel value="${esc(L.phone || (L.pre && L.pre.phone) || '')}" autocomplete=tel></label><label class=fl><span>نام شرکت یا کارگاه (اختیاری)</span><input id=pb placeholder="مثلاً گروه برق نیلوفر" value="${esc(L.biz || (L.pre && L.pre.biz) || '')}"></label>
 <button class=pri onclick="pSave(${sheetMode ? 1 : 0})">${L.name ? 'ذخیره' : 'ثبت‌نام و ورود'}</button>${sheetMode ? '<button class="pri ghost" onclick="sheet()">انصراف</button>' : ''}${L.name && !sheetMode ? '<button class="pri ghost" onclick="L.edit=0;R()">انصراف</button>' : ''}</div>`;
 }
 async function pSave(sheetMode) {
   const n = $('#pn').value.trim(), p = phoneClean($('#pp').value), b = $('#pb').value.trim();
-  if (n.length < 3) return toast('لطفاً نام و نام خانوادگی را کامل وارد کنید');
+  const gEmail = !L.name && L.pre && L.pre.email ? L.pre.email : '';
+  const nm = n.length >= 3 || !gEmail ? n : (typeof gdNameFrom == 'function' ? gdNameFrom(n || L.pre.name, gEmail) : n);
+  if (nm.length < (gEmail ? 2 : 3)) return toast('لطفاً نام و نام خانوادگی را کامل وارد کنید');
   if (p.replace(/\D/g, '').length < 7) return toast('شمارهٔ تلفن واردشده معتبر نیست');
-  Object.assign(L, { name: n, phone: p, biz: b, edit: 0 }); if (L.pre && L.pre.email) L.email = L.pre.email; delete L.pre; lsave();
+  Object.assign(L, { name: nm, phone: p, biz: b, edit: 0 }); if (L.pre && L.pre.email) L.email = L.pre.email; delete L.pre; lsave();
   if (sheetMode) sheet();
   toast('در حال ثبت مشخصات…');
   const r = await sync(true);
