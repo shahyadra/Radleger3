@@ -14,6 +14,7 @@
 1. `www/config.js` ← `api` را با آدرس Worker پر کنید (بیلد بدون آن متوقف می‌شود).
 2. همهٔ فایل‌ها (با `.github`) را در گیت‌هاب بگذارید ▸ Actions ▸ Build RadLedger APK ▸ Run workflow (تیک Release برای لینک دانلود).
 3. کلید امضای `resources/debug.keystore.b64` (و `resources/signing-sha1.txt`) را عوض نکنید؛ در غیر این صورت نسخهٔ جدید روی قبلی نصب نمی‌شود.
+   - workflow کلید را مستقیماً در `android/app/build.gradle` تنظیم می‌کند و در پایان SHA-1 داخل خود APK را با `resources/signing-sha1.txt` مقایسه می‌کند؛ اگر یکی نباشد بیلد رد می‌شود.
 
 ## تست
 `node test/run.mjs`
