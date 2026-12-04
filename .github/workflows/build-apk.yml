@@ -1,0 +1,167 @@
+name: Build RadLedger APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "ساخت GitHub Release با لینک دانلود APK"
+        type: boolean
+        default: false
+  push:
+    branches: [main, master]
+    paths-ignore: ["worker/**", "tools/**", "**.md"]
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # فقط برای ساخت Release لازم است
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      # --- بررسی‌های پیش از بیلد ---
+      - name: Check license server URL
+        run: |
+          grep -Eq "api:[[:space:]]*'https://[^']+'" www/config.js || {
+            echo "::error file=www/config.js::آدرس Worker در www/config.js تنظیم نشده (api: 'https://...')"; exit 1; }
+      - name: Unit tests (اپ + ربات/Worker)
+        run: node test/run.mjs && node test/bot.mjs
+      # ورود با گوگل / Drive: اگر شناسه خالی باشد دکمهٔ ورود در اپ نمایش داده نمی‌شود (بیلد متوقف نمی‌شود)
+      - name: Check Google client id
+        run: |
+          if grep -Eq "googleWebClientId:[[:space:]]*'[^']+apps\.googleusercontent\.com'" www/config.js; then
+            echo "GOOGLE_OK=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning file=www/config.js::googleWebClientId خالی است؛ ورود با گوگل و بک‌آپ Drive در این APK غیرفعال خواهد بود"
+            echo "GOOGLE_OK=0" >> "$GITHUB_ENV"
+          fi
+
+      # --- پروژهٔ اندروید ---
+      - run: npm install --no-audit --no-fund
+      - run: npx cap add android
+      - name: Gradle memory
+        run: echo "org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8" >> android/gradle.properties
+      - name: App icons
+        run: cp -r resources/android-res/. android/app/src/main/res/
+      # کلید ثابت: نسخه‌های بعدی روی نسخهٔ قبلی نصب می‌شوند و اطلاعات کاربر پاک نمی‌شود
+      - name: Fixed signing key
+        run: mkdir -p ~/.android && cp resources/debug.keystore ~/.android/debug.keystore
+      # اثرانگشت SHA-1 کلید امضا: همین را برای «Android OAuth client» در Google Cloud وارد کنید
+      - name: Show signing SHA-1
+        run: |
+          SHA=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
+          echo "SHA1=$SHA" >> "$GITHUB_ENV"
+          echo "SHA-1 کلید امضا: $SHA"
+      # ورود به Google Drive: افزونه نیاز دارد MainActivity نتیجهٔ ورود را به آن بدهد
+      - name: Patch MainActivity for Google sign-in
+        run: |
+          F=android/app/src/main/java/com/kargar/manager/MainActivity.java
+          cat > "$F" <<'EOF_JAVA'
+          package com.kargar.manager;
+
+          import android.content.Intent;
+          import android.util.Log;
+          import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginHandle;
+          import ee.forgr.capacitor.social.login.GoogleProvider;
+          import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
+          import ee.forgr.capacitor.social.login.SocialLoginPlugin;
+
+          public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
+            @Override
+            public void onActivityResult(int requestCode, int resultCode, Intent data) {
+              super.onActivityResult(requestCode, resultCode, data);
+              if (requestCode >= GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MIN && requestCode < GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MAX) {
+                PluginHandle handle = getBridge().getPlugin("SocialLogin");
+                if (handle == null) { Log.i("RadLedger", "SocialLogin plugin handle is null"); return; }
+                Plugin plugin = handle.getInstance();
+                if (!(plugin instanceof SocialLoginPlugin)) { Log.i("RadLedger", "not a SocialLoginPlugin"); return; }
+                ((SocialLoginPlugin) plugin).handleGoogleLoginIntent(requestCode, data);
+              }
+            }
+
+            @Override
+            public void IHaveModifiedTheMainActivityForTheUseWithSocialLoginPlugin() {}
+          }
+          EOF_JAVA
+          sed -i 's/^          //' "$F"
+      # اجازهٔ اعلان (اندروید ۱۳ به بالا) برای یادآوری روزانه
+      - name: Notification permission
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q POST_NOTIFICATIONS "$M" || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' "$M"
+          grep -n "POST_NOTIFICATIONS" "$M" || { echo "::error::افزودن POST_NOTIFICATIONS به AndroidManifest ناموفق بود"; exit 1; }
+      - name: Version (versionCode = شمارهٔ بیلد)
+        run: |
+          VN=$(node -p "require('./package.json').version")
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"$VN\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+          echo "VN=$VN" >> "$GITHUB_ENV"
+      - run: npx cap sync android
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Build APK
+        id: b1
+        continue-on-error: true
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      # اگر افزونهٔ Google Drive بیلد را خراب کرد، اپ بدون قابلیت Drive ساخته می‌شود تا کار متوقف نماند
+      - name: Fallback build without Google Drive
+        if: steps.b1.outcome == 'failure'
+        run: |
+          echo "::warning::بیلد با Google Drive ناموفق بود؛ نسخهٔ بدون Drive ساخته می‌شود"
+          npm uninstall @capgo/capacitor-social-login --no-audit --no-fund
+          cat > android/app/src/main/java/com/kargar/manager/MainActivity.java <<'EOF_JAVA'
+          package com.kargar.manager;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {}
+          EOF_JAVA
+          sed -i 's/^          //' android/app/src/main/java/com/kargar/manager/MainActivity.java
+          npx cap sync android
+          cd android && ./gradlew assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "RadLedger-v${VN}-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RadLedger-APK
+          path: RadLedger-v*.apk
+          retention-days: 90
+
+      - name: Build summary
+        run: |
+          {
+            echo "### RadLedger v${VN} — build ${{ github.run_number }}"
+            echo ""
+            echo "- فایل APK در بخش **Artifacts** همین صفحه (RadLedger-APK)"
+            echo "- ورود با گوگل / Drive: $([ "$GOOGLE_OK" = 1 ] && echo 'فعال (شناسه کلاینت تنظیم شده)' || echo 'غیرفعال (googleWebClientId در www/config.js خالی است)')"
+            echo "- Package name: \`com.kargar.manager\`"
+            echo "- SHA-1 کلید امضا (برای Android OAuth client): \`${SHA1}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VN }}-build${{ github.run_number }}
+          name: RadLedger v${{ env.VN }} (build ${{ github.run_number }})
+          files: RadLedger-v*.apk
+          generate_release_notes: true
