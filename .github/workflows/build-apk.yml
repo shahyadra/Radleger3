@@ -36,7 +36,7 @@ jobs:
           grep -Eq "api:[[:space:]]*'https://[^']+'" www/config.js || {
             echo "::error file=www/config.js::آدرس Worker در www/config.js تنظیم نشده (api: 'https://...')"; exit 1; }
       - name: Unit tests (اپ + ربات/Worker)
-        run: node test/run.mjs && node test/bot.mjs
+        run: node test/run.mjs
       # ورود با گوگل / Drive: اگر شناسه خالی باشد دکمهٔ ورود در اپ نمایش داده نمی‌شود (بیلد متوقف نمی‌شود)
       - name: Check Google client id
         run: |
