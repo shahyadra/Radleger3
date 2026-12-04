@@ -36,7 +36,7 @@ jobs:
           grep -Eq "api:[[:space:]]*'https://[^']+'" www/config.js || {
             echo "::error file=www/config.js::آدرس Worker در www/config.js تنظیم نشده (api: 'https://...')"; exit 1; }
       - name: Unit tests (اپ + ربات/Worker)
-        run: node test/run.mjs
+        run: node test/run.mjs && node test/bot.mjs
       # ورود با گوگل / Drive: اگر شناسه خالی باشد دکمهٔ ورود در اپ نمایش داده نمی‌شود (بیلد متوقف نمی‌شود)
       - name: Check Google client id
         run: |
@@ -66,9 +66,15 @@ jobs:
       # ورود به Google Drive: افزونه نیاز دارد MainActivity نتیجهٔ ورود را به آن بدهد
       - name: Patch MainActivity for Google sign-in
         run: |
-          F=android/app/src/main/java/com/kargar/manager/MainActivity.java
+          # مسیر و package از appId در capacitor.config.json گرفته می‌شود (با تغییر نام بسته چیزی خراب نمی‌شود)
+          APP=$(node -p "require('./capacitor.config.json').appId")
+          D="android/app/src/main/java/$(echo "$APP" | tr . /)"
+          mkdir -p "$D"
+          F="$D/MainActivity.java"
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "ACT_DIR=$D" >> "$GITHUB_ENV"
           cat > "$F" <<'EOF_JAVA'
-          package com.kargar.manager;
+          package APP_PLACEHOLDER;
 
           import android.content.Intent;
           import android.util.Log;
@@ -96,7 +102,8 @@ jobs:
             public void IHaveModifiedTheMainActivityForTheUseWithSocialLoginPlugin() {}
           }
           EOF_JAVA
-          sed -i 's/^          //' "$F"
+          sed -i "s/^          //; s/APP_PLACEHOLDER/$APP/" "$F"
+          head -1 "$F"
       # اجازهٔ اعلان (اندروید ۱۳ به بالا) برای یادآوری روزانه
       - name: Notification permission
         run: |
@@ -129,12 +136,12 @@ jobs:
         run: |
           echo "::warning::بیلد با Google Drive ناموفق بود؛ نسخهٔ بدون Drive ساخته می‌شود"
           npm uninstall @capgo/capacitor-social-login --no-audit --no-fund
-          cat > android/app/src/main/java/com/kargar/manager/MainActivity.java <<'EOF_JAVA'
-          package com.kargar.manager;
+          cat > "$ACT_DIR/MainActivity.java" <<'EOF_JAVA'
+          package APP_PLACEHOLDER;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {}
           EOF_JAVA
-          sed -i 's/^          //' android/app/src/main/java/com/kargar/manager/MainActivity.java
+          sed -i "s/^          //; s/APP_PLACEHOLDER/$APP/" "$ACT_DIR/MainActivity.java"
           npx cap sync android
           cd android && ./gradlew assembleDebug --no-daemon
       - name: Rename APK
@@ -153,7 +160,7 @@ jobs:
             echo ""
             echo "- فایل APK در بخش **Artifacts** همین صفحه (RadLedger-APK)"
             echo "- ورود با گوگل / Drive: $([ "$GOOGLE_OK" = 1 ] && echo 'فعال (شناسه کلاینت تنظیم شده)' || echo 'غیرفعال (googleWebClientId در www/config.js خالی است)')"
-            echo "- Package name: \`com.kargar.manager\`"
+            echo "- Package name: \`${APP}\`"
             echo "- SHA-1 کلید امضا (برای Android OAuth client): \`${SHA1}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -165,3 +172,4 @@ jobs:
           name: RadLedger v${{ env.VN }} (build ${{ github.run_number }})
           files: RadLedger-v*.apk
           generate_release_notes: true
+          
